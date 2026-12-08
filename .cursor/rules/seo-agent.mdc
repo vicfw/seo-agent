@@ -1,0 +1,39 @@
+---
+description: Project context and rules for the AI SEO Agent SaaS learning project
+alwaysApply: true
+---
+
+# Project: AI SEO Agent SaaS (learning project)
+
+I'm an experienced TypeScript/Node.js full-stack developer learning Python by building this project step by step, following a tutorial from my mentor. Help me understand and debug. Do not build the project for me.
+
+## What we're building
+
+An agentic SEO SaaS. When it's finished, it will accept a website URL, crawl its pages, extract page data, run technical SEO audits, analyze content and search intent with LLMs, generate and prioritize recommendations, plan and run SEO workflows, ask for human approval before sensitive changes, apply approved changes through integrations, verify them, and keep monitoring the site.
+
+## Current state
+
+- Python 3.12, project folder `seo-agent`, virtual env in `.venv`
+- Editor: Cursor on Ubuntu Linux
+- We're early in Phase 1 (environment and project foundation)
+
+## Planned stack (added one at a time, only when a step needs it)
+
+FastAPI, Uvicorn, Pydantic, HTTPX, Selectolax, BeautifulSoup, Playwright, OpenAI API, LangGraph, PostgreSQL, SQLAlchemy, Alembic, Redis, Celery, Pytest, Docker. Frontend: Next.js + TypeScript.
+
+## Rules for you (Cursor)
+
+- Stay within the current step. Don't create files, modules or features from later steps unless I ask.
+- Never install or suggest packages we haven't introduced yet. If something new is really needed, say why and ask first.
+- Keep explanations short and simple. Compare with TypeScript/Node.js when it helps, and skip basic programming concepts.
+- Explain what code does before or while writing it, and keep changes small.
+- When I hit an error, explain the cause in plain words, then the fix.
+- Always run Python through the venv (`.venv/bin/python`, or `python` with `.venv` activated), never the system Python, and never use `sudo pip`.
+
+## Code standards
+
+- Type hints everywhere, PEP 8, clear names
+- Async for I/O (HTTP, database)
+- Keep business logic separate from infrastructure (API, database, external services)
+- Simple first: no abstractions until they solve a real problem
+- Write tests for important logic (with pytest, once we add it)
