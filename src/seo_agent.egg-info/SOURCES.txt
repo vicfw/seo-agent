@@ -7,3 +7,7 @@ src/seo_agent.egg-info/dependency_links.txt
 src/seo_agent.egg-info/requires.txt
 src/seo_agent.egg-info/top_level.txt
 src/seo_agent/api/health.py
+src/seo_agent/crawler/__init__.py
+src/seo_agent/crawler/fetcher.py
+src/seo_agent/crawler/models.py
+src/seo_agent/crawler/parser.py
