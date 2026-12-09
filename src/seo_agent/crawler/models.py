@@ -12,6 +12,7 @@ class FetchResult(BaseModel):
     elapsed_ms: float
     fetched_at: datetime
 
+
 class PageData(BaseModel):
     url: str
     title: str | None = None
