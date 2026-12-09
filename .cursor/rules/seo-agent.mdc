@@ -1,39 +1,79 @@
 ---
-description: Project context and rules for the AI SEO Agent SaaS learning project
+description: AI SEO Agent SaaS project context and rules
 alwaysApply: true
 ---
 
-# Project: AI SEO Agent SaaS (learning project)
+# Project: AI SEO Agent SaaS
 
-I'm an experienced TypeScript/Node.js full-stack developer learning Python by building this project step by step, following a tutorial from my mentor. Help me understand and debug. Do not build the project for me.
+A production-ready, agentic SEO SaaS built step by step as a learning project.
+The agent will: accept a URL, crawl the site, extract page data, run technical
+SEO audits, analyze content with an LLM, prioritize fixes, ask for human
+approval, apply approved changes, verify them, and monitor continuously.
 
-## What we're building
+The developer is experienced in TypeScript/Node/React/Next.js and is learning
+Python. Compare Python ideas to TS/Node when helpful. Keep explanations short.
 
-An agentic SEO SaaS. When it's finished, it will accept a website URL, crawl its pages, extract page data, run technical SEO audits, analyze content and search intent with LLMs, generate and prioritize recommendations, plan and run SEO workflows, ask for human approval before sensitive changes, apply approved changes through integrations, verify them, and keep monitoring the site.
+## Current state (Phase 2: Crawler, Step 9 done)
 
-## Current state
+Phase 1 done: Python 3.12, `.venv`, `pyproject.toml` (setuptools, src layout,
+editable install), FastAPI app, `/health` endpoint, API docs config.
 
-- Python 3.12, project folder `seo-agent`, virtual env in `.venv`
-- Editor: Cursor on Ubuntu Linux
-- We're early in Phase 1 (environment and project foundation)
+Phase 2 so far:
 
-## Planned stack (added one at a time, only when a step needs it)
+- Step 7: HTTPX async page fetcher
+- Step 8: Pydantic `FetchResult` model
+- Step 9: Selectolax (Lexbor) parser -> `PageData` (title, meta description, h1, h2)
 
-FastAPI, Uvicorn, Pydantic, HTTPX, Selectolax, BeautifulSoup, Playwright, OpenAI API, LangGraph, PostgreSQL, SQLAlchemy, Alembic, Redis, Celery, Pytest, Docker. Frontend: Next.js + TypeScript.
+Next: Step 10, URL normalization.
 
-## Rules for you (Cursor)
+## Project structure
 
-- Stay within the current step. Don't create files, modules or features from later steps unless I ask.
-- Never install or suggest packages we haven't introduced yet. If something new is really needed, say why and ask first.
-- Keep explanations short and simple. Compare with TypeScript/Node.js when it helps, and skip basic programming concepts.
-- Explain what code does before or while writing it, and keep changes small.
-- When I hit an error, explain the cause in plain words, then the fix.
-- Always run Python through the venv (`.venv/bin/python`, or `python` with `.venv` activated), never the system Python, and never use `sudo pip`.
+```
+seo-agent/
+├── pyproject.toml
+├── .venv/
+└── src/seo_agent/
+    ├── __init__.py          # __version__ = "0.1.0"
+    ├── main.py              # FastAPI app, includes routers
+    ├── api/
+    │   ├── __init__.py
+    │   └── health.py        # APIRouter(tags=["health"]), GET /health
+    └── crawler/
+        ├── __init__.py
+        ├── models.py        # FetchResult, PageData (Pydantic)
+        ├── fetcher.py       # async fetch_page(url) -> FetchResult (HTTPX)
+        └── parser.py        # parse_page(url, html) -> PageData (Selectolax)
+```
+
+## Installed dependencies
+
+fastapi, uvicorn[standard], httpx, pydantic (v2), selectolax (>=1.0)
+
+## Planned stack (not installed yet; add only when its step comes)
+
+BeautifulSoup, Playwright, OpenAI SDK, LangGraph, PostgreSQL, SQLAlchemy,
+Alembic, Redis, Celery, Pytest, Docker. Frontend later: Next.js + TypeScript.
+
+## Rules for the assistant
+
+- Stay within the current step. Don't build ahead or add unrequested features.
+- Don't install packages that haven't been introduced in the tutorial.
+- New deps go in `pyproject.toml` `dependencies`, then `python -m pip install -e .`.
+- Always use the project `.venv`. Never `sudo pip`.
+- Prefer simple solutions. No overengineering.
+- Keep explanations short and simple.
 
 ## Code standards
 
-- Type hints everywhere, PEP 8, clear names
-- Async for I/O (HTTP, database)
-- Keep business logic separate from infrastructure (API, database, external services)
-- Simple first: no abstractions until they solve a real problem
-- Write tests for important logic (with pytest, once we add it)
+- Python 3.12+, full type hints, PEP 8.
+- Use modern syntax: `str | None`, `list[str]`, `dict[str, str]`.
+- Pydantic v2 models for data shapes (`model_dump`, `model_dump_json`).
+- Async (`async def` / `await`) only for I/O (network, DB). Parsing stays sync.
+- Keep layers separate: `api/` (HTTP), `crawler/` (fetch + parse), later
+  `seo/`, `ai/`, `agent/`, `db/`. Business logic must not depend on FastAPI.
+- Selectolax: use `from selectolax.lexbor import LexborHTMLParser`
+  (the old `selectolax.parser` is removed in 1.0).
+- HTTPX: `AsyncClient` with `follow_redirects=True`, a timeout, and the
+  `SEOAgentBot/0.1` User-Agent.
+- Imports are absolute: `from seo_agent.crawler.models import PageData`.
+- Run modules with `python -m seo_agent.<module>`.
