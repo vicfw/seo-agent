@@ -7,6 +7,7 @@ import httpx
 from seo_agent.crawler.models import FetchResult
 
 USER_AGENT = "SEOAgentBot/0.1"
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
 def create_client() -> httpx.AsyncClient:
@@ -20,13 +21,27 @@ def create_client() -> httpx.AsyncClient:
 async def fetch_page(
     url: str,
     client: httpx.AsyncClient | None = None,
+    retries: int = 3,
+    backoff: float = 0.5,
 ) -> FetchResult:
-    if client is not None:
-        response = await client.get(url)
-    else:
-        async with create_client() as temp_client:
-            response = await temp_client.get(url)
-
+    response: httpx.Response | None = None
+    for attempt in range(retries):
+        try:
+            if client is not None:
+                response = await client.get(url)
+            else:
+                async with create_client() as temp_client:
+                    response = await temp_client.get(url)
+        except httpx.HTTPError:
+            if attempt < retries - 1:
+                await asyncio.sleep(backoff * (2**attempt))
+                continue
+            raise
+        if response.status_code not in RETRYABLE_STATUS_CODES:
+            break
+        if attempt < retries - 1:
+            await asyncio.sleep(backoff * (2**attempt))
+    assert response is not None
     return FetchResult(
         url=url,
         final_url=str(response.url),
