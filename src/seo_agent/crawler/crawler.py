@@ -10,6 +10,7 @@ from seo_agent.crawler.models import PageData
 from seo_agent.crawler.parser import parse_page
 from seo_agent.crawler.robots import load_robots
 from seo_agent.crawler.urls import is_same_domain, normalize_url
+from seo_agent.crawler.sitemap import fetch_sitemap_urls
 
 
 async def crawl_site(
@@ -45,6 +46,13 @@ async def crawl_site(
 
     async with create_client() as client:
         robots = await load_robots(seed, client)
+        sitemap_urls = await fetch_sitemap_urls(
+            seed, client, sitemap_urls=robots.sitemaps(), max_urls=max_pages
+        )
+        for url in sitemap_urls:
+            if url not in visited:
+                visited.add(url)
+                queue.append(url)
 
         while queue and len(pages) < max_pages:
             remaining = max_pages - len(pages)
