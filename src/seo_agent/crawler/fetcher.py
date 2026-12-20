@@ -9,13 +9,23 @@ from seo_agent.crawler.models import FetchResult
 USER_AGENT = "SEOAgentBot/0.1"
 
 
-async def fetch_page(url: str) -> FetchResult:
-    async with httpx.AsyncClient(
+def create_client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(
         follow_redirects=True,
         timeout=10.0,
         headers={"User-Agent": USER_AGENT},
-    ) as client:
+    )
+
+
+async def fetch_page(
+    url: str,
+    client: httpx.AsyncClient | None = None,
+) -> FetchResult:
+    if client is not None:
         response = await client.get(url)
+    else:
+        async with create_client() as temp_client:
+            response = await temp_client.get(url)
 
     return FetchResult(
         url=url,

@@ -8,6 +8,7 @@ import httpx
 from seo_agent.crawler.fetcher import create_client, fetch_page
 from seo_agent.crawler.models import PageData
 from seo_agent.crawler.parser import parse_page
+from seo_agent.crawler.robots import load_robots
 from seo_agent.crawler.urls import is_same_domain, normalize_url
 
 
@@ -43,11 +44,18 @@ async def crawl_site(
         return parse_page(result.final_url, result.html)
 
     async with create_client() as client:
+        robots = await load_robots(seed, client)
+
         while queue and len(pages) < max_pages:
             remaining = max_pages - len(pages)
             batch: list[str] = []
             while queue and len(batch) < min(concurrency, remaining):
-                batch.append(queue.popleft())
+                url = queue.popleft()
+                if robots.can_fetch(url):
+                    batch.append(url)
+
+            if not batch:
+                continue
 
             results = await asyncio.gather(*(fetch_one(client, url) for url in batch))
 
