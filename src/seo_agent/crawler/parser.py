@@ -5,6 +5,22 @@ from selectolax.lexbor import LexborHTMLParser
 
 from seo_agent.crawler.fetcher import fetch_page
 from seo_agent.crawler.models import PageData
+from seo_agent.crawler.urls import is_same_domain, normalize_url
+
+
+def extract_internal_links(tree: LexborHTMLParser, page_url: str) -> list[str]:
+    links: set[str] = set()
+
+    for node in tree.css("a[href]"):
+        href = node.attributes.get("href")
+        if not href:
+            continue
+
+        normalized = normalize_url(href, base=page_url)
+        if normalized and is_same_domain(normalized, page_url):
+            links.add(normalized)
+
+    return sorted(links)
 
 
 def parse_page(url: str, html: str) -> PageData:
@@ -19,6 +35,7 @@ def parse_page(url: str, html: str) -> PageData:
         meta_description=meta_node.attributes.get("content") if meta_node else None,
         h1=[node.text(strip=True) for node in tree.css("h1")],
         h2=[node.text(strip=True) for node in tree.css("h2")],
+        internal_links=extract_internal_links(tree, url),
     )
 
 

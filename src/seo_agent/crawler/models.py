@@ -19,3 +19,4 @@ class PageData(BaseModel):
     meta_description: str | None = None
     h1: list[str] = []
     h2: list[str] = []
+    internal_links: list[str] = [] 
