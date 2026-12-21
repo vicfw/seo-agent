@@ -23,21 +23,25 @@ def extract_internal_links(tree: LexborHTMLParser, page_url: str) -> list[str]:
     return sorted(links)
 
 
-def parse_page(url: str, html: str) -> PageData:
+def parse_page(url: str, html: str, status_code: int = 200) -> PageData:
     tree = LexborHTMLParser(html)
 
     title_node = tree.css_first("title")
     meta_node = tree.css_first('meta[name="description"]')
+    canonical_node = tree.css_first('link[rel="canonical"]')
+    robots_node = tree.css_first('meta[name="robots"]')
 
     return PageData(
         url=url,
+        status_code=status_code,
         title=title_node.text(strip=True) if title_node else None,
         meta_description=meta_node.attributes.get("content") if meta_node else None,
+        canonical=canonical_node.attributes.get("href") if canonical_node else None,
+        meta_robots=robots_node.attributes.get("content") if robots_node else None,
         h1=[node.text(strip=True) for node in tree.css("h1")],
         h2=[node.text(strip=True) for node in tree.css("h2")],
         internal_links=extract_internal_links(tree, url),
     )
-
 
 async def main() -> None:
     url = sys.argv[1] if len(sys.argv) > 1 else "https://example.com"

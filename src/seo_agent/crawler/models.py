@@ -15,8 +15,11 @@ class FetchResult(BaseModel):
 
 class PageData(BaseModel):
     url: str
+    status_code: int = 200
     title: str | None = None
     meta_description: str | None = None
+    canonical: str | None = None
+    meta_robots: str | None = None
     h1: list[str] = []
     h2: list[str] = []
-    internal_links: list[str] = [] 
+    internal_links: list[str] = []

@@ -28,7 +28,7 @@ async def crawl_site(
     pages: list[PageData] = []
     semaphore = asyncio.Semaphore(concurrency)
 
-    async def fetch_one(client: httpx.AsyncClient, url: str) -> PageData | None:
+    async def fetch_one(client: httpx.AsyncClient, url: str) -> tuple[PageData | None, int]:
         async with semaphore:
             try:
                 result = await fetch_page(url, client=client)
@@ -42,7 +42,7 @@ async def crawl_site(
         if "text/html" not in (result.content_type or ""):
             return None
 
-        return parse_page(result.final_url, result.html)
+        return parse_page(result.final_url, result.html, status_code=result.status_code)
 
     async with create_client() as client:
         robots = await load_robots(seed, client)
