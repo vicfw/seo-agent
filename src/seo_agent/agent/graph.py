@@ -11,6 +11,7 @@ from seo_agent.crawler.crawler import crawl_site
 from seo_agent.seo.auditor import PAGE_CHECKS, calculate_score
 from seo_agent.seo.checks.sitewide import check_sitewide
 from seo_agent.seo.models import AuditReport, SEOIssue
+from seo_agent.ai.competitor import analyze_competitors
 
 
 async def crawl_and_audit_node(state: AgentState) -> AgentState:
@@ -51,20 +52,46 @@ async def generate_fixes_node(state: AgentState) -> AgentState:
     )
     return {"fix_plans": list(plans)}
 
+async def analyze_competitors_node(state: AgentState) -> AgentState:
+    pages = state.get("pages", [])
+    competitor_urls = state.get("competitor_urls", [])
+    if not pages or not competitor_urls:
+        return {}
+    competitor_report = await analyze_competitors(pages[0], competitor_urls)
+    return {"competitor_report": competitor_report}
+
+
+def route_after_fixes(state: AgentState) -> str:
+    if state.get("competitor_urls"):
+        return "analyze_competitors"
+    return "summarize"
+
 
 async def summarize_node(state: AgentState) -> AgentState:
     report = state["audit_report"]
     fix_plans = state.get("fix_plans", [])
+    competitor_report = state.get("competitor_report")
 
     plans_text = "\n".join(f"- {plan.url}: {plan.summary}" for plan in fix_plans)
+    competitor_text = ""
+    if competitor_report and competitor_report.competitors_analyzed:
+        gaps = "\n".join(f"  - {g}" for g in competitor_report.content_gaps)
+        wins = "\n".join(f"  - {w}" for w in competitor_report.quick_wins)
+        competitor_text = (
+            f"\nCompetitors analyzed: {', '.join(competitor_report.competitors_analyzed)}\n"
+            f"Content gaps:\n{gaps}\n"
+            f"Competitor quick wins:\n{wins}\n"
+        )
+
     prompt = (
         f"Site audited: {report.start_url}\n"
         f"Pages crawled: {report.pages_crawled}\n"
         f"Technical SEO score: {report.score}/100\n"
         f"Total issues found: {len(report.issues)}\n\n"
-        f"Generated fix plans:\n{plans_text or '(none)'}\n\n"
-        "Write a concise 3-bullet executive summary for the site owner explaining "
-        "the highest-impact fixes to approve first."
+        f"Generated fix plans:\n{plans_text or '(none)'}\n"
+        f"{competitor_text}\n"
+        "Write a concise 3-to-4 bullet executive summary for the site owner explaining "
+        "the highest-impact technical and competitive fixes to approve first."
     )
     summary = await ask_llm(prompt)
     return {"executive_summary": summary}
@@ -74,27 +101,45 @@ def build_seo_graph():
     builder = StateGraph(AgentState)
     builder.add_node("crawl_and_audit", crawl_and_audit_node)
     builder.add_node("generate_fixes", generate_fixes_node)
+    builder.add_node("analyze_competitors", analyze_competitors_node)
     builder.add_node("summarize", summarize_node)
 
     builder.add_edge(START, "crawl_and_audit")
     builder.add_edge("crawl_and_audit", "generate_fixes")
-    builder.add_edge("generate_fixes", "summarize")
+    builder.add_conditional_edges(
+        "generate_fixes",
+        route_after_fixes,
+        {
+            "analyze_competitors": "analyze_competitors",
+            "summarize": "summarize",
+        },
+    )
+    builder.add_edge("analyze_competitors", "summarize")
     builder.add_edge("summarize", END)
 
     return builder.compile()
 
 
-async def _demo(url: str) -> None:
+async def _demo(url: str, competitor_urls: list[str]) -> None:
     graph = build_seo_graph()
-    final_state = await graph.ainvoke({"url": url, "max_pages": 3})
+    final_state = await graph.ainvoke(
+        {"url": url, "max_pages": 3, "competitor_urls": competitor_urls}
+    )
 
     report = final_state["audit_report"]
     print(f"Audited {report.start_url} — Score: {report.score}/100 ({len(report.issues)} issues)")
-    print(f"Generated {len(final_state.get('fix_plans', []))} AI fix plan(s)\n")
-    print("=== Executive Summary ===")
+    print(f"Generated {len(final_state.get('fix_plans', []))} AI fix plan(s)")
+
+    comp = final_state.get("competitor_report")
+    if comp:
+        print(f"Analyzed {len(comp.competitors_analyzed)} competitor(s): {comp.competitors_analyzed}")
+        print(f"Content gaps found: {len(comp.content_gaps)}")
+
+    print("\n=== Executive Summary ===")
     print(final_state["executive_summary"])
 
 
 if __name__ == "__main__":
     target = sys.argv[1] if len(sys.argv) > 1 else "https://example.com"
-    asyncio.run(_demo(target))
+    competitors = sys.argv[2:]
+    asyncio.run(_demo(target, competitors))
