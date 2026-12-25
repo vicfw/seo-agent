@@ -1,8 +1,11 @@
 import asyncio
+from uuid import uuid4
 from collections import defaultdict
 import sys
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.types import Command, interrupt
 
 from seo_agent.agent.state import AgentState
 from seo_agent.ai.client import ask_llm
@@ -96,14 +99,42 @@ async def summarize_node(state: AgentState) -> AgentState:
     summary = await ask_llm(prompt)
     return {"executive_summary": summary}
 
+async def human_approval_node(state: AgentState) -> AgentState:
+    fix_plans = state.get("fix_plans", [])
+    if not fix_plans:
+        return {"approved": False}
 
-def build_seo_graph():
+    decision = interrupt(
+        {
+            "message": "Review and approve the proposed SEO fixes before applying.",
+            "fix_plans": [plan.model_dump() for plan in fix_plans],
+        }
+    )
+    approved = bool(decision.get("approved", False)) if isinstance(decision, dict) else bool(decision)
+    return {"approved": approved}
+
+
+async def apply_fixes_node(state: AgentState) -> AgentState:
+    if not state.get("approved"):
+        return {"applied_actions": []}
+
+    applied: list[str] = []
+    for plan in state.get("fix_plans", []):
+        for action in plan.actions:
+            applied.append(
+                f"[DRY-RUN APPLIED] {plan.url} | {action.field} ({action.issue_code}): {action.proposed_value}"
+            )
+    return {"applied_actions": applied}
+
+
+def build_seo_graph(checkpointer=None):
     builder = StateGraph(AgentState)
     builder.add_node("crawl_and_audit", crawl_and_audit_node)
     builder.add_node("generate_fixes", generate_fixes_node)
     builder.add_node("analyze_competitors", analyze_competitors_node)
     builder.add_node("summarize", summarize_node)
-
+    builder.add_node("human_approval", human_approval_node)
+    builder.add_node("apply_fixes", apply_fixes_node)
     builder.add_edge(START, "crawl_and_audit")
     builder.add_edge("crawl_and_audit", "generate_fixes")
     builder.add_conditional_edges(
@@ -115,31 +146,42 @@ def build_seo_graph():
         },
     )
     builder.add_edge("analyze_competitors", "summarize")
-    builder.add_edge("summarize", END)
-
-    return builder.compile()
+    builder.add_edge("summarize", "human_approval")
+    builder.add_edge("human_approval", "apply_fixes")
+    builder.add_edge("apply_fixes", END)
+    return builder.compile(checkpointer=checkpointer or MemorySaver())
 
 
 async def _demo(url: str, competitor_urls: list[str]) -> None:
     graph = build_seo_graph()
-    final_state = await graph.ainvoke(
-        {"url": url, "max_pages": 3, "competitor_urls": competitor_urls}
+    config = {"configurable": {"thread_id": str(uuid4())}}
+    result = await graph.ainvoke(
+        {"url": url, "max_pages": 3, "competitor_urls": competitor_urls},
+        config=config,
     )
-
-    report = final_state["audit_report"]
+    report = result["audit_report"]
     print(f"Audited {report.start_url} — Score: {report.score}/100 ({len(report.issues)} issues)")
-    print(f"Generated {len(final_state.get('fix_plans', []))} AI fix plan(s)")
-
-    comp = final_state.get("competitor_report")
-    if comp:
-        print(f"Analyzed {len(comp.competitors_analyzed)} competitor(s): {comp.competitors_analyzed}")
-        print(f"Content gaps found: {len(comp.content_gaps)}")
-
     print("\n=== Executive Summary ===")
-    print(final_state["executive_summary"])
-
+    print(result["executive_summary"])
+    if "__interrupt__" in result:
+        print("\n⏸️  Agent paused for human approval!")
+        for plan in result.get("fix_plans", []):
+            print(f"\nProposed fixes for {plan.url}:")
+            for action in plan.actions:
+                print(f"  - [{action.field}] {action.proposed_value}")
+        answer = input("\nApprove these SEO fixes? (y/n): ").strip().lower()
+        final_state = await graph.ainvoke(
+            Command(resume={"approved": answer == "y"}),
+            config=config,
+        )
+    else:
+        final_state = result
+    print(f"\nApproved: {final_state.get('approved')}")
+    print(f"Applied actions: {len(final_state.get('applied_actions', []))}")
+    for item in final_state.get("applied_actions", []):
+        print(f"  {item}")
 
 if __name__ == "__main__":
     target = sys.argv[1] if len(sys.argv) > 1 else "https://example.com"
     competitors = sys.argv[2:]
-    asyncio.run(_demo(target, competitors))
+    asyncio.run(_demo(target, competitors))        

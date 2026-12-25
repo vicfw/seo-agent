@@ -15,3 +15,5 @@ class AgentState(TypedDict, total=False):
     fix_plans: list[PageFixPlan]
     competitor_report: CompetitorGapReport
     executive_summary: str
+    approved: bool
+    applied_actions: list[str]
