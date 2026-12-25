@@ -2,6 +2,7 @@ from fastapi import FastAPI
 
 from seo_agent import __version__
 from seo_agent.api.health import router as health_router
+from seo_agent.api.audit import router as audit_router
 
 app = FastAPI(
     title="SEO Agent",
@@ -10,6 +11,7 @@ app = FastAPI(
 )
 
 app.include_router(health_router)
+app.include_router(audit_router)
 
 
 @app.get("/")
